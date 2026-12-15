@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Marketing Hub</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <style id="shell-style">
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;
+      background:linear-gradient(135deg,#fff5f5 0%,#fdf2f2 50%,#fff 100%);color:#1f2937}
+    .card{width:min(400px,92vw);background:#fff;border-radius:20px;padding:40px 36px;box-shadow:0 20px 60px rgba(0,0,0,.08)}
+    .logo{display:flex;align-items:center;justify-content:center;gap:10px;font-size:26px;font-weight:800;color:#E30613}
+    .tag{text-align:center;color:#6b7280;font-size:13.5px;margin:8px 0 28px;letter-spacing:.02em}
+    label{display:block;font-size:13px;font-weight:600;color:#374151;margin:0 0 6px}
+    input[type=text],input[type=password]{width:100%;padding:11px 14px;border:1.5px solid #e5e7eb;border-radius:10px;font-size:14.5px;font-family:inherit;margin-bottom:16px;outline:none}
+    input:focus{border-color:#E30613;box-shadow:0 0 0 3px rgba(227,6,19,.12)}
+    .row{display:flex;align-items:center;gap:8px;font-size:13px;color:#4b5563;margin:-4px 0 20px}
+    button{width:100%;padding:12px;border:0;border-radius:10px;background:#E30613;color:#fff;font-weight:700;font-size:15px;cursor:pointer;font-family:inherit}
+    button:disabled{opacity:.6;cursor:default}
+    .err{color:#b91c1c;font-size:13px;min-height:18px;margin:-6px 0 12px}
+    .note{font-size:12px;color:#6b7280;text-align:center;margin-top:16px}
+    .hidden{display:none}
+    .spin{text-align:center;color:#6b7280;font-size:14px}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo"><i class="fa-solid fa-layer-group"></i><span>Marketing Hub</span></div>
+    <p class="tag">Collect. Connect. Curate.</p>
+
+    <div id="s-loading" class="spin"><i class="fa-solid fa-circle-notch fa-spin"></i> Yükleniyor…</div>
+
+    <form id="s-login" class="hidden" autocomplete="on">
+      <label for="s-user">Kullanıcı adı</label>
+      <input id="s-user" type="text" placeholder="Kullanıcı adı" autocomplete="username" autocapitalize="none" spellcheck="false" />
+      <label for="s-pass">Şifre</label>
+      <input id="s-pass" type="password" placeholder="Şifreniz" autocomplete="current-password" />
+      <div class="row"><input id="s-remember" type="checkbox" /><label for="s-remember" style="margin:0;font-weight:400">Beni hatırla</label></div>
+      <div id="s-err" class="err"></div>
+      <button id="s-btn" type="submit"><i class="fa-solid fa-right-to-bracket"></i> Giriş Yap</button>
+      <p class="note">Şifreni unuttuysan yöneticine başvur.</p>
+    </form>
+
+    <form id="s-change" class="hidden" autocomplete="off">
+      <p style="font-size:14px;color:#374151;margin-bottom:16px;line-height:1.5">Hoş geldin! Devam etmeden önce kendi şifreni belirle.</p>
+      <label for="s-new1">Yeni şifre</label>
+      <input id="s-new1" type="password" placeholder="En az 8 karakter" autocomplete="new-password" />
+      <label for="s-new2">Yeni şifre (tekrar)</label>
+      <input id="s-new2" type="password" autocomplete="new-password" />
+      <div id="s-err2" class="err"></div>
+      <button id="s-btn2" type="submit">Şifremi kaydet</button>
+    </form>
+  </div>
+
+<script>
+(() => {
+  window.__MH_SHELL__ = true;
+  const SB_URL = 'https://jkrxturtjzmlxxjkcavd.supabase.co';
+  const SB_KEY = 'sb_publishable_5CciCC6tnEbGwt_2gfHeCw_dgUpHAsV';
+  const DOMAIN = 'mhub.internal';
+  const REMEMBER = 'mh_remember_username';
+  const sb = supabase.createClient(SB_URL, SB_KEY);
+  const $ = id => document.getElementById(id);
+  const show = id => ['s-loading','s-login','s-change'].forEach(x => $(x).classList.toggle('hidden', x !== id));
+
+  function slug(s) {
+    const m = { 'ç':'c','ğ':'g','ı':'i','ö':'o','ş':'s','ü':'u','â':'a','î':'i','û':'u' };
+    return String(s || '').toLocaleLowerCase('tr-TR').split('').map(c => m[c] ?? c).join('')
+      .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+  }
+  const emailFor = v => v.includes('@') ? v.trim().toLowerCase() : `${slug(v)}@${DOMAIN}`;
+
+  async function afterAuth(user) {
+    const { data: prof } = await sb.from('profiles').select('must_change_password').eq('id', user.id).single();
+    if (prof?.must_change_password) { show('s-change'); $('s-new1').focus(); return; }
+    await loadApp();
+  }
+
+  async function loadApp() {
+    show('s-loading');
+    const { data, error } = await sb.storage.from('app-private').download('app.html');
+    if (error || !data) {
+      show('s-login');
+      $('s-err').textContent = 'Uygulama yüklenemedi. Sayfayı yenileyip tekrar deneyin.';
+      return;
+    }
+    const doc = new DOMParser().parseFromString(await data.text(), 'text/html');
+    sb.auth.stopAutoRefresh();
+    document.title = doc.title || document.title;
+    $('shell-style')?.remove();
+    doc.head.querySelectorAll('style').forEach(st => document.head.appendChild(document.importNode(st, true)));
+    const scripts = [...doc.body.querySelectorAll('script')];
+    scripts.forEach(sc => sc.remove());
+    [...doc.body.attributes].forEach(a => document.body.setAttribute(a.name, a.value));
+    document.body.innerHTML = doc.body.innerHTML;
+    scripts.forEach(sc => {
+      const n = document.createElement('script');
+      n.textContent = sc.textContent;
+      document.body.appendChild(n);
+    });
+    document.dispatchEvent(new Event('DOMContentLoaded'));
+  }
+
+  $('s-login').addEventListener('submit', async e => {
+    e.preventDefault();
+    const u = $('s-user').value.trim(), p = $('s-pass').value;
+    $('s-err').textContent = '';
+    if (!u || !p) { $('s-err').textContent = 'Kullanıcı adı ve şifre gerekli.'; return; }
+    $('s-btn').disabled = true;
+    // Kullanıcı adı ya da eski giriş adı → giriş adresi
+    const key = u.includes('@') ? u.trim().toLowerCase() : slug(u);
+    const { data: resolved } = await sb.rpc('resolve_login', { p_alias: key });
+    const { data, error } = await sb.auth.signInWithPassword({ email: resolved || emailFor(u), password: p });
+    $('s-btn').disabled = false;
+    if (error) {
+      $('s-err').textContent = /invalid/i.test(error.message) ? 'Kullanıcı adı veya şifre hatalı.' : 'Giriş yapılamadı. Bağlantını kontrol et.';
+      $('s-pass').value = ''; $('s-pass').focus();
+      return;
+    }
+    if ($('s-remember').checked) localStorage.setItem(REMEMBER, u); else localStorage.removeItem(REMEMBER);
+    await afterAuth(data.user);
+  });
+
+  $('s-change').addEventListener('submit', async e => {
+    e.preventDefault();
+    const a = $('s-new1').value, b = $('s-new2').value;
+    $('s-err2').textContent = '';
+    if (a.length < 8) { $('s-err2').textContent = 'Şifre en az 8 karakter olmalı.'; return; }
+    if (a !== b) { $('s-err2').textContent = 'İki şifre aynı değil.'; return; }
+    $('s-btn2').disabled = true;
+    const { data: { user } } = await sb.auth.getUser();
+    const { error } = await sb.auth.updateUser({ password: a });
+    if (error) { $('s-btn2').disabled = false; $('s-err2').textContent = 'Şifre kaydedilemedi: ' + error.message; return; }
+    await sb.from('profiles').update({ must_change_password: false }).eq('id', user.id);
+    await loadApp();
+  });
+
+  (async () => {
+    const remembered = localStorage.getItem(REMEMBER);
+    if (remembered) { $('s-user').value = remembered; $('s-remember').checked = true; }
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) { await afterAuth(session.user); return; }
+    show('s-login');
+    (remembered ? $('s-pass') : $('s-user')).focus();
+  })();
+})();
+</script>
+</body>
+</html>
