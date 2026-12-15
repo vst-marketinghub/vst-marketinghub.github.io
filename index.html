@@ -74,13 +74,14 @@
   }
   const emailFor = v => v.includes('@') ? v.trim().toLowerCase() : `${slug(v)}@${DOMAIN}`;
 
-  async function afterAuth(user) {
+  async function afterAuth(user, fresh) {
     const { data: prof } = await sb.from('profiles').select('must_change_password').eq('id', user.id).single();
     if (prof?.must_change_password) { show('s-change'); $('s-new1').focus(); return; }
-    await loadApp();
+    await loadApp(fresh);
   }
 
-  async function loadApp() {
+  // fresh: şifreyle yeni giriş → açılış animasyonu oynar (oturum hatırlanınca oynamaz)
+  async function loadApp(fresh) {
     show('s-loading');
     const { data, error } = await sb.storage.from('app-private').download('app.html');
     if (error || !data) {
@@ -103,6 +104,9 @@
       document.body.appendChild(n);
     });
     document.dispatchEvent(new Event('DOMContentLoaded'));
+    if (fresh && typeof window._runBrandTransition === 'function') {
+      try { window._runBrandTransition(); } catch (_) {}
+    }
   }
 
   $('s-login').addEventListener('submit', async e => {
@@ -122,7 +126,7 @@
       return;
     }
     if ($('s-remember').checked) localStorage.setItem(REMEMBER, u); else localStorage.removeItem(REMEMBER);
-    await afterAuth(data.user);
+    await afterAuth(data.user, true);
   });
 
   $('s-change').addEventListener('submit', async e => {
@@ -136,7 +140,7 @@
     const { error } = await sb.auth.updateUser({ password: a });
     if (error) { $('s-btn2').disabled = false; $('s-err2').textContent = 'Şifre kaydedilemedi: ' + error.message; return; }
     await sb.from('profiles').update({ must_change_password: false }).eq('id', user.id);
-    await loadApp();
+    await loadApp(true);
   });
 
   (async () => {
