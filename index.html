@@ -83,8 +83,18 @@
   // fresh: şifreyle yeni giriş → açılış animasyonu oynar (oturum hatırlanınca oynamaz)
   async function loadApp(fresh) {
     show('s-loading');
-    const { data, error } = await sb.storage.from('app-private').download('app.html');
-    if (error || !data) {
+    // Her açılışta en güncel sürüm: önbelleği atla
+    let data = null;
+    try {
+      const { data: { session } } = await sb.auth.getSession();
+      const r = await fetch(`${SB_URL}/storage/v1/object/authenticated/app-private/app.html?v=${Date.now()}`, {
+        cache: 'no-store',
+        headers: { apikey: SB_KEY, Authorization: `Bearer ${session.access_token}` },
+      });
+      if (r.ok) data = await r.blob();
+    } catch (_) {}
+    if (!data) data = (await sb.storage.from('app-private').download('app.html')).data;
+    if (!data) {
       show('s-login');
       $('s-err').textContent = 'Uygulama yüklenemedi. Sayfayı yenileyip tekrar deneyin.';
       return;
