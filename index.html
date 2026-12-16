@@ -12,10 +12,10 @@
     *{box-sizing:border-box;margin:0;padding:0}
     body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;min-height:100vh;background:#fff;color:#1f2937}
     .wrap{display:flex;min-height:100vh;width:100%;justify-content:center;align-items:center}
-    #net-wrap{flex:none;width:min(780px,58vw);height:100vh;position:relative;
+    #net-wrap{flex:none;width:min(780px,58vw,92vh);height:100vh;position:relative;
       background:radial-gradient(circle at 50% 50%,#fff1f2 0%,#fff 62%)}
     #net-wrap canvas{position:absolute;inset:0;width:100%;height:100%}
-    .side{flex:none;display:flex;align-items:center;justify-content:center;padding:32px 24px 32px 0}
+    .side{flex:none;display:flex;align-items:center;justify-content:center;padding:32px calc(min(780px,58vw,92vh) * .14) 32px 0}
     .card{width:min(400px,92vw);background:#fff;border-radius:20px;padding:40px 36px;box-shadow:0 20px 60px rgba(0,0,0,.08);border:1px solid #f3e1e2;
       transition:opacity .35s ease,transform .35s ease}
     .card.leaving{opacity:0;transform:translateY(12px) scale(.98)}
