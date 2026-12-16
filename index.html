@@ -10,9 +10,20 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
   <style id="shell-style">
     *{box-sizing:border-box;margin:0;padding:0}
-    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;
-      background:linear-gradient(135deg,#fff5f5 0%,#fdf2f2 50%,#fff 100%);color:#1f2937}
-    .card{width:min(400px,92vw);background:#fff;border-radius:20px;padding:40px 36px;box-shadow:0 20px 60px rgba(0,0,0,.08)}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;min-height:100vh;background:#fff;color:#1f2937}
+    .wrap{display:flex;min-height:100vh;width:100%}
+    #net-wrap{flex:1.3;position:relative;min-height:100vh;
+      background:radial-gradient(circle at 50% 50%,#fff1f2 0%,#fff 62%)}
+    #net-wrap canvas{position:absolute;inset:0;width:100%;height:100%}
+    .side{flex:1;display:flex;align-items:center;justify-content:center;padding:32px 24px}
+    .card{width:min(400px,92vw);background:#fff;border-radius:20px;padding:40px 36px;box-shadow:0 20px 60px rgba(0,0,0,.08);border:1px solid #f3e1e2;
+      transition:opacity .35s ease,transform .35s ease}
+    .card.leaving{opacity:0;transform:translateY(12px) scale(.98)}
+    @media (max-width:860px){
+      .wrap{flex-direction:column}
+      #net-wrap{flex:none;height:42vh;min-height:300px}
+      .side{padding:0 16px 32px;align-items:flex-start}
+    }
     .logo{display:flex;align-items:center;justify-content:center;gap:10px;font-size:26px;font-weight:800;color:#E30613}
     .tag{text-align:center;color:#6b7280;font-size:13.5px;margin:8px 0 28px;letter-spacing:.02em}
     label{display:block;font-size:13px;font-weight:600;color:#374151;margin:0 0 6px}
@@ -28,6 +39,9 @@
   </style>
 </head>
 <body>
+<div class="wrap">
+  <div id="net-wrap"><canvas id="net"></canvas></div>
+  <div class="side">
   <div class="card">
     <div class="logo"><i class="fa-solid fa-layer-group"></i><span>Marketing Hub</span></div>
     <p class="tag">Collect. Connect. Curate.</p>
@@ -55,7 +69,136 @@
       <button id="s-btn2" type="submit">Şifremi kaydet</button>
     </form>
   </div>
+  </div>
+</div>
 
+<script>
+/* Marketing Hub — parçacık ağı animasyonu (giriş ekranı + giriş geçişi) */
+window.MHNet = function (canvas, opts) {
+  opts = opts || {};
+  const g = canvas.getContext('2d'), TAU = Math.PI * 2, FOC = 900, LOOP = 12;
+  const N = opts.n || (Math.min(innerWidth, innerHeight) < 700 ? 900 : 1400);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const RAD = 245, sphere = [];
+  for (let i = 0; i < N; i++) {
+    const y = 1 - (i / (N - 1)) * 2, rr = Math.sqrt(1 - y * y), th = i * 2.399963, j = 1 + (rnd() - .5) * .06;
+    sphere.push([Math.cos(th) * rr * RAD * j, y * RAD * j, Math.sin(th) * rr * RAD * j]);
+  }
+  const FONT = "-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,sans-serif";
+  function wordTargets(word) {
+    const BW = 960, oc = document.createElement('canvas'); oc.width = BW; oc.height = 300;
+    const o = oc.getContext('2d'); o.textAlign = 'center'; o.textBaseline = 'middle';
+    let fs = 190; o.font = `900 ${fs}px ${FONT}`;
+    while (o.measureText(word).width > 780) { fs -= 6; o.font = `900 ${fs}px ${FONT}`; }
+    o.fillText(word, BW / 2, 150);
+    const d = o.getImageData(0, 0, BW, 300).data, pts = [];
+    for (let y = 0; y < 300; y += 3) for (let x = 0; x < BW; x += 3) if (d[(y * BW + x) * 4 + 3] > 128) pts.push([x - BW / 2, y - 150]);
+    const out = [];
+    for (let i = 0; i < N; i++) { const p = pts[Math.floor(i * pts.length / N)] || [0, 0];
+      out.push([p[0] + (rnd() - .5) * 1.5, p[1] + (rnd() - .5) * 1.5, (rnd() - .5) * 16]); }
+    return out.sort((a, b) => a[0] - b[0]);
+  }
+  const targets = ['Connect.', 'Collect.', 'Curate.'].map(wordTargets);
+  const order = sphere.map((p, i) => i).sort((a, b) => sphere[a][0] - sphere[b][0]);
+  const LABELS = [
+    ['Yapay Zeka','Otomasyon','Veri'], ['Teknoloji','Akıllı Ev','Yenilik'], ['Pazarlama','Kampanya','Reklam'],
+    ['Araştırma','İçgörü','Trend'], ['Deneyim','Müşteri','Sadakat'], ['Ürün','Lansman','Tasarım'],
+    ['Marka','Hikâye','Kreatif'], ['Medya','İçerik','Video'], ['E-Ticaret','Kanal','Satış'],
+    ['Strateji','Rakip','Hedef'], ['Sponsorluk','Etkinlik','Fuar'], ['Tüketici','Topluluk','Sosyal'],
+    ['Analiz','Fiyat','Kalite'], ['İletişim','Fikir','İlham'],
+  ];
+  const labelNode = LABELS.map((_, k) => Math.floor((k + .5) * N / LABELS.length * .97));
+  const ease = x => x < 0 ? 0 : x > 1 ? 1 : (x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+  const LOOP_SEG = [
+    { a: 0, b: 1.4, f: -1, to: -1 }, { a: 1.4, b: 2.6, f: -1, to: 0 }, { a: 2.6, b: 4, f: 0, to: 0 },
+    { a: 4, b: 5, f: 0, to: 1 }, { a: 5, b: 6.4, f: 1, to: 1 }, { a: 6.4, b: 7.4, f: 1, to: 2 },
+    { a: 7.4, b: 8.8, f: 2, to: 2 }, { a: 8.8, b: 10.2, f: 2, to: -1 }, { a: 10.2, b: 12, f: -1, to: -1 },
+  ];
+  const INTRO_SEG = [
+    { a: 0, b: .35, f: -1, to: -1 }, { a: .35, b: 1.15, f: -1, to: 0 }, { a: 1.15, b: 1.7, f: 0, to: 0 },
+    { a: 1.7, b: 2.4, f: 0, to: 1 }, { a: 2.4, b: 2.95, f: 1, to: 1 }, { a: 2.95, b: 3.65, f: 1, to: 2 },
+    { a: 3.65, b: 99, f: 2, to: 2 },
+  ];
+  function rot(p, a, b) { const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+    const x = p[0] * ca + p[2] * sa; let z = -p[0] * sa + p[2] * ca; const y = p[1] * cb - z * sb; z = p[1] * sb + z * cb; return [x, y, z]; }
+  const sph = (i, t) => rot(sphere[i], TAU * t / LOOP, .38 + Math.sin(TAU * t / LOOP) * .12);
+  const posOf = (slot, r, t) => slot < 0 ? sph(order[r], t) : [targets[slot][r][0], targets[slot][r][1] + Math.sin(t * 3 + r * .37) * 1.2, targets[slot][r][2]];
+  let W = 0, H = 0, S = 1, CX = 0, CY = 0, dpr = 1;
+  function resize() {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    const r = canvas.getBoundingClientRect(); W = r.width; H = r.height;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    S = Math.min(W, H) / 960 * (opts.zoom || 1); CX = W / 2; CY = H / 2;
+  }
+  const proj = p => { const s = FOC / (FOC - p[2]); return [CX + p[0] * s * S, CY + p[1] * s * S, s]; };
+  const pts = new Array(N);
+  function draw(t, segs) {
+    const tl = segs === LOOP_SEG ? ((t % LOOP) + LOOP) % LOOP : t;
+    const sg = segs.find(x => tl >= x.a && tl < x.b) || segs[segs.length - 1];
+    const u = Math.min(1, (tl - sg.a) / (sg.b - sg.a));
+    for (let r = 0; r < N; r++) {
+      let p;
+      if (sg.f === sg.to) p = posOf(sg.f, r, t);
+      else { const k = ease((u - (r / N) * .45) / .55), A = posOf(sg.f, r, t), B = posOf(sg.to, r, t), lift = Math.sin(k * Math.PI) * 60;
+        p = [A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k - lift * Math.sin(r), A[2] + (B[2] - A[2]) * k + lift]; }
+      pts[r] = proj(p);
+    }
+    const morph = (sg.f >= 0 && sg.to >= 0) ? 1 : (sg.f < 0 && sg.to < 0) ? 0 : (sg.f < 0 ? ease(u) : 1 - ease(u));
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const maxD = (38 - morph * 26) * S, maxD2 = maxD * maxD; g.lineWidth = 1;
+    for (let i = 0; i < N; i++) { const a = pts[i];
+      for (let j = i + 1; j < Math.min(N, i + 70); j++) { const b = pts[j], dx = a[0] - b[0], dy = a[1] - b[1], d2 = dx * dx + dy * dy;
+        if (d2 < maxD2) { const al = (1 - d2 / maxD2) * (.12 + .45 * ((a[2] + b[2]) / 2 - .75)); if (al <= 0) continue;
+          g.strokeStyle = `rgba(227,6,19,${Math.min(.6, al).toFixed(3)})`; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); } } }
+    for (let k = 0; k < 34; k++) {
+      const a = pts[(k * 131) % N], b = pts[(k * 271 + 400) % N], vis = (1 - morph) * .9 + .1;
+      const mx = (a[0] + b[0]) / 2 + (CY - (a[1] + b[1]) / 2) * .15, my = (a[1] + b[1]) / 2 - (CX - (a[0] + b[0]) / 2) * .15;
+      g.strokeStyle = `rgba(227,6,19,${(.10 * vis).toFixed(3)})`; g.beginPath(); g.moveTo(a[0], a[1]); g.quadraticCurveTo(mx, my, b[0], b[1]); g.stroke();
+      const uu = ((t / (2 + k % 3) + k * .173) % 1), q = 1 - uu;
+      g.fillStyle = `rgba(227,6,19,${(Math.sin(Math.PI * uu) * vis).toFixed(3)})`; g.beginPath();
+      g.arc(q * q * a[0] + 2 * q * uu * mx + uu * uu * b[0], q * q * a[1] + 2 * q * uu * my + uu * uu * b[1], 2.6 * Math.max(.6, S), 0, TAU); g.fill();
+    }
+    for (let i = 0; i < N; i++) { const p = pts[i], depth = Math.max(0, Math.min(1, (p[2] - .78) / .5));
+      g.fillStyle = `rgba(227,6,19,${(.35 + depth * .65).toFixed(3)})`; g.beginPath();
+      g.arc(p[0], p[1], (0.9 + depth * 1.4) * (1 + morph * .55) * Math.max(.7, S), 0, TAU); g.fill(); }
+    if (opts.labels === false) return;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    LABELS.forEach((words, k) => {
+      const word = words[Math.floor(((t + k * .29) % LOOP) / 4) % 3], ph = (t + k * .29) % 4;
+      const fade = Math.min(1, ph / .35, (4 - ph) / .35), node = sph(labelNode[k], t), ang = TAU * (k / LABELS.length) + TAU * t / LOOP;
+      const ring = [Math.cos(ang) * 405, Math.sin(ang) * 185 + 5, Math.sin(ang) * 300];
+      const pp = proj([node[0] + (ring[0] - node[0]) * morph, node[1] + (ring[1] - node[1]) * morph, node[2] + (ring[2] - node[2]) * morph]);
+      const front = Math.max(0, Math.min(1, (pp[2] - .75) / .55)), a = fade * Math.max(0, (front - .35) / .65);
+      if (a <= .02) return;
+      const fs = Math.max(10, Math.round((13 + 9 * front) * S)); g.font = `800 ${fs}px ${FONT}`;
+      const tw = g.measureText(word).width + fs * 1.3, th = fs * 1.75, lx = pp[0] + (1 - morph) * 18 * S, ly = pp[1] - (1 - morph) * 18 * S;
+      g.strokeStyle = `rgba(227,6,19,${(a * .7 * (1 - morph)).toFixed(3)})`; g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(pp[0], pp[1]); g.lineTo(lx - tw / 2 + 6, ly + th / 2 - 4); g.stroke();
+      g.fillStyle = `rgba(227,6,19,${(a * .95).toFixed(3)})`; g.beginPath();
+      if (g.roundRect) g.roundRect(lx - tw / 2, ly - th / 2, tw, th, th / 2); else g.rect(lx - tw / 2, ly - th / 2, tw, th);
+      g.fill(); g.fillStyle = `rgba(255,255,255,${a.toFixed(3)})`; g.fillText(word, lx, ly + 1);
+    });
+  }
+  let raf = 0, mode = 'loop', t0 = performance.now(), introStart = 0, introDone = null;
+  const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function frame(now) {
+    if (mode === 'loop') draw((now - t0) / 1000, LOOP_SEG);
+    else { const ti = (now - introStart) / 1000; draw(ti, INTRO_SEG); if (ti > 4.4 && introDone) { const f = introDone; introDone = null; f(); } }
+    raf = requestAnimationFrame(frame);
+  }
+  resize(); addEventListener('resize', resize);
+  if (still) draw(3, LOOP_SEG); else raf = requestAnimationFrame(frame);
+  return {
+    resize,
+    stop() { cancelAnimationFrame(raf); raf = 0; removeEventListener('resize', resize); },
+    // giriş geçişi: Connect → Collect → Curate (≈4.4 sn), bitince çözülür
+    intro() { return new Promise(res => {
+      if (still) { draw(4, INTRO_SEG); setTimeout(res, 600); return; }
+      mode = 'intro'; introStart = performance.now(); introDone = res; if (!raf) raf = requestAnimationFrame(frame);
+    }); },
+  };
+};
+</script>
 <script>
 (() => {
   window.__MH_SHELL__ = true;
@@ -66,6 +209,34 @@
   const sb = supabase.createClient(SB_URL, SB_KEY);
   const $ = id => document.getElementById(id);
   const show = id => ['s-loading','s-login','s-change'].forEach(x => $(x).classList.toggle('hidden', x !== id));
+  const net = window.MHNet($('net'), { zoom: innerWidth > 860 ? .9 : 1 });
+
+  // Giriş geçişi: animasyon tam ekrana yayılır, Connect → Collect → Curate oynar,
+  // uygulama arkada yüklenir; ikisi de bitince perde kalkar.
+  let overlay = null, introP = null;
+  function startIntro() {
+    const wrap = $('net-wrap');
+    wrap.style.transition = 'none';
+    const r = wrap.getBoundingClientRect();
+    overlay = wrap;
+    $('net').style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;display:block';
+    Object.assign(overlay.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px',
+      zIndex: 2147483000, background: 'radial-gradient(circle at 50% 50%,#fff1f2 0%,#fff 62%)', minHeight: '0', flex: 'none' });
+    document.querySelector('.card')?.classList.add('leaving');
+    requestAnimationFrame(() => {
+      overlay.style.transition = 'left .55s cubic-bezier(.2,.8,.2,1),top .55s cubic-bezier(.2,.8,.2,1),width .55s cubic-bezier(.2,.8,.2,1),height .55s cubic-bezier(.2,.8,.2,1),opacity .5s ease';
+      Object.assign(overlay.style, { left: '0px', top: '0px', width: '100vw', height: '100vh' });
+      const iv = setInterval(() => net.resize(), 30); setTimeout(() => { clearInterval(iv); net.resize(); }, 620);
+    });
+    introP = net.intro();
+  }
+  if (location.hostname === 'localhost') window.__mhIntroTest = () => { startIntro(); setTimeout(endIntro, 1500); };
+  async function endIntro() {
+    if (!overlay) return;
+    await introP;
+    overlay.style.opacity = '0';
+    setTimeout(() => { net.stop(); overlay.remove(); overlay = null; }, 520);
+  }
 
   function slug(s) {
     const m = { 'ç':'c','ğ':'g','ı':'i','ö':'o','ş':'s','ü':'u','â':'a','î':'i','û':'u' };
@@ -77,6 +248,7 @@
   async function afterAuth(user, fresh) {
     const { data: prof } = await sb.from('profiles').select('must_change_password').eq('id', user.id).single();
     if (prof?.must_change_password) { show('s-change'); $('s-new1').focus(); return; }
+    if (fresh) startIntro();
     await loadApp(fresh);
   }
 
@@ -95,6 +267,7 @@
     } catch (_) {}
     if (!data) data = (await sb.storage.from('app-private').download('app.html')).data;
     if (!data) {
+      if (overlay) { overlay.removeAttribute('style'); overlay = null; document.querySelector('.card')?.classList.remove('leaving'); net.resize(); }
       show('s-login');
       $('s-err').textContent = 'Uygulama yüklenemedi. Sayfayı yenileyip tekrar deneyin.';
       return;
@@ -108,15 +281,15 @@
     scripts.forEach(sc => sc.remove());
     [...doc.body.attributes].forEach(a => document.body.setAttribute(a.name, a.value));
     document.body.innerHTML = doc.body.innerHTML;
+    if (overlay) document.body.appendChild(overlay);
     scripts.forEach(sc => {
       const n = document.createElement('script');
       n.textContent = sc.textContent;
       document.body.appendChild(n);
     });
     document.dispatchEvent(new Event('DOMContentLoaded'));
-    if (fresh && typeof window._runBrandTransition === 'function') {
-      try { window._runBrandTransition(); } catch (_) {}
-    }
+    if (overlay) endIntro();
+    else net.stop();
   }
 
   $('s-login').addEventListener('submit', async e => {
@@ -150,6 +323,7 @@
     const { error } = await sb.auth.updateUser({ password: a });
     if (error) { $('s-btn2').disabled = false; $('s-err2').textContent = 'Şifre kaydedilemedi: ' + error.message; return; }
     await sb.from('profiles').update({ must_change_password: false }).eq('id', user.id);
+    startIntro();
     await loadApp(true);
   });
 
