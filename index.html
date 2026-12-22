@@ -67,6 +67,7 @@
       <input id="s-new2" type="password" autocomplete="new-password" />
       <div id="s-err2" class="err"></div>
       <button id="s-btn2" type="submit">Şifremi kaydet</button>
+      <p class="note"><a href="#" id="s-out" style="color:#6b7280">Bu ben değilim / farklı hesapla gir</a></p>
     </form>
   </div>
   </div>
@@ -310,6 +311,14 @@ window.MHNet = function (canvas, opts) {
     }
     if ($('s-remember').checked) localStorage.setItem(REMEMBER, u); else localStorage.removeItem(REMEMBER);
     await afterAuth(data.user, true);
+  });
+
+  $('s-out').addEventListener('click', async e => {
+    e.preventDefault();
+    try { await sb.auth.signOut({ scope: 'local' }); } catch (_) {}
+    try { Object.keys(localStorage).filter(k => k.startsWith('sb-')).forEach(k => localStorage.removeItem(k)); } catch (_) {}
+    $('s-new1').value = ''; $('s-new2').value = ''; $('s-pass').value = '';
+    show('s-login'); $('s-user').focus();
   });
 
   $('s-change').addEventListener('submit', async e => {
